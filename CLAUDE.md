@@ -17,7 +17,8 @@ Dropped 2026-11-09 (Red): YouTube Music + iPhone Shortcut. Spotify only; SHORTCU
 Parked: in-app reveal, catalog updates, offline, scoring, public release.
 
 YouTube is back (2026-11-11) as a per-phone setting, for players with YouTube Premium.
-Real deck `main` comes later; keep using `test` until then.
+Deck `main` (songs/main.csv, 239 cards) built 2026-11-17 from the family's Google Sheet. Songs not
+on Spotify are left out until replaced (Garth Brooks, U2 Mission: Impossible, Vairas, Ostapenko, Slaviūnas).
 
 ## Decisions (beyond the spec)
 - Countdown = the spec's beep per second: the phone is face down, so the screen can't be seen.
@@ -31,6 +32,14 @@ Real deck `main` comes later; keep using `test` until then.
   YouTube Music app (the intent link prompts its install), and Firefox opens the plain link as a tab.
 - Blank CSV card numbers are assigned and written back into the CSV, so reruns never renumber printed cards.
 - Generator errors (not warns) on glyphs the card font lacks; font = Windows Arial.
+- CSV `genre` column: optional, kept in the CSV only (not printed, not in the deck JSON).
+- Track picks: the original release, not live/remix/remaster-compilation where avoidable; the YouTube
+  pick is a YouTube Music song (Art Track) matching the Spotify version's length. Movie/TV cards
+  put the film in the title, e.g. "Gonna Fly Now (Rocky)": the card has no other field for it.
+  Their year is the film's release year, even when the song is older (Red, 2026-12-08).
+- Card design is next; print/cards-main.pdf is stale until it's settled (years fixed 2026-12-08).
+- Spotify IDs found via open.spotify.com search in the browser pane (no sign-in needed); Odesli's
+  free API is gone (401 since 2026). YouTube via ytmusicapi search, filter=songs.
 - Print layout: A4, 3×4 grid of 60 mm cards, backs mirrored for long-edge duplex.
 - QR fallback = jsQR 1.4.0 from jsDelivr with SRI, loaded only without BarcodeDetector.
 - Play = open `spotify:track:<id>` after the countdown, not Web API /play (2026-11-09). Web API
@@ -73,6 +82,7 @@ Real deck `main` comes later; keep using `test` until then.
   opens the app and plays (run 2; run 1 got Safari's page, likely iOS stuck on "open in Safari"
   after earlier tries). After 3 s: Safari page or "Open in app?" prompt. youtube:// always
   prompts. In-page player: ad first every time, once stuck on a black screen. Spotify not tried.
+- 2026-11-17 iPhone (Safari), commit dc201e4: YouTube tap-to-play round works as expected.
 
 ## Architecture
 - tools/make_cards.py: CSV → decks/<deck>.json (IDs only) + print/cards-<deck>.pdf. Validates all
@@ -85,6 +95,5 @@ Real deck `main` comes later; keep using `test` until then.
 
 ## Known issues / untested (needs a real phone)
 - Untested: BarcodeDetector path, Spotify Free accounts, iPad detection.
-- Untested on a phone: settings screen, the Apple tap-to-play round in the real game, Spotify on
-  iPhone (open.spotify.com from a tap). If iOS opens YouTube links in Safari, long-press one →
+- Untested on a phone: settings screen, Spotify on iPhone (open.spotify.com from a tap). If iOS opens YouTube links in Safari, long-press one →
   "Open in YouTube" resets it (seen 2026-11-17 after test tries landed on Safari's page).

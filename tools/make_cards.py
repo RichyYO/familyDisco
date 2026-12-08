@@ -3,11 +3,12 @@
     python tools/make_cards.py songs/main.csv            # deck name = file name
     python tools/make_cards.py songs/x.csv --deck main   # explicit deck name
 
-CSV columns: card,title,artist,year,spotify,youtube
+CSV columns: card,title,artist,year,spotify,youtube,genre
 - spotify takes a track share link, a spotify:track: URI or a bare 22-char ID. Required.
 - youtube takes a YouTube or YouTube Music link or a bare 11-char video ID. May be
   blank: that card then can't play on a phone set to YouTube (the run lists them).
   The column itself may be missing (older CSVs); it is then added, blank, on write-back.
+- genre is optional and only kept in the CSV (not printed, not in the deck JSON).
 - Blank card numbers are assigned (next free number) and WRITTEN BACK to the CSV,
   so a later run can never renumber an already-printed card.
 - Any error (duplicate card, missing or malformed Spotify ID, malformed YouTube ID, missing
@@ -31,8 +32,8 @@ import qrcode
 from qrcode.constants import ERROR_CORRECT_Q
 
 ROOT = Path(__file__).resolve().parent.parent
-COLUMNS = ["card", "title", "artist", "year", "spotify", "youtube"]
-OPTIONAL_COLUMNS = {"youtube"}
+COLUMNS = ["card", "title", "artist", "year", "spotify", "youtube", "genre"]
+OPTIONAL_COLUMNS = {"youtube", "genre"}
 
 MM = 72 / 25.4
 CARD = 60 * MM
