@@ -37,10 +37,17 @@ on Spotify are left out until replaced (Garth Brooks, U2 Mission: Impossible, Va
   pick is a YouTube Music song (Art Track) matching the Spotify version's length. Movie/TV cards
   put the film in the title, e.g. "Gonna Fly Now (Rocky)": the card has no other field for it.
   Their year is the film's release year, even when the song is older (Red, 2026-12-08).
-- Card design is next; print/cards-main.pdf is stale until it's settled (years fixed 2026-12-08).
+- Card back design is set in tools/card_designer.html (done 2026-12-08; its DEFAULT holds Red's
+  settled layout, per-genre year colours, Lithuanian flag gradient). Next: make_cards.py draws the
+  backs from the designer's export JSON. print/cards-main.pdf is stale until then.
+  Text outline sits outside the letters (stroked copy at 2× width behind the fill). Genres override
+  colours only; placement, fonts and sizes are shared. Gradient 0–100 % runs from cap top of the
+  first line to the last baseline. PDF tested 2026-12-08: text clip (Tr 7) + axial shading does
+  smooth and banded gradients; border_width in insert_textbox is a fraction of the font size.
 - Spotify IDs found via open.spotify.com search in the browser pane (no sign-in needed); Odesli's
   free API is gone (401 since 2026). YouTube via ytmusicapi search, filter=songs.
-- Print layout: A4, 3×4 grid of 60 mm cards, backs mirrored for long-edge duplex.
+- Print layout: A4, 3×4 grid of 60 mm cards, backs mirrored for long-edge duplex. Cut marks: edge
+  ticks plus a small plus at each inner corner (Red, 2026-12-08).
 - QR fallback = jsQR 1.4.0 from jsDelivr with SRI, loaded only without BarcodeDetector.
 - Play = open `spotify:track:<id>` after the countdown, not Web API /play (2026-11-09). Web API
   /play to the phone returned 204 and loaded nothing; ruled out device pick, page audio, Private
@@ -88,6 +95,8 @@ on Spotify are left out until replaced (Garth Brooks, U2 Mission: Impossible, Va
 - tools/make_cards.py: CSV → decks/<deck>.json (IDs only) + print/cards-<deck>.pdf. Validates all
   rows first, builds in memory, writes nothing on any error. PyMuPDF 1.27 orphans Page objects on
   new_page(), so pages are re-fetched via doc[i].
+- tools/card_designer.html: standalone page (open the file, no server) with the deck's cards
+  embedded (re-embed if main.csv changes). Design saved in localStorage `songscan.cardDesign`.
 - app.js: screens scan → ready → countdown → playing; problems go to the scan screen's toast.
   Classic script, so functions are globals and can be driven from the console for tests.
   index.html loads `app.js?v=N`: bump N on every app.js change (Pages caches 10 min; a stale

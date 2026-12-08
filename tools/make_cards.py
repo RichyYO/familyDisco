@@ -41,6 +41,7 @@ COLS, ROWS = 3, 4
 PAGE = pymupdf.paper_rect("a4")
 X0 = (PAGE.width - COLS * CARD) / 2
 Y0 = (PAGE.height - ROWS * CARD) / 2
+PLUS_ARM = 2.5  # mm, each arm of the inner-corner cut marks
 
 FONT_CANDIDATES = [  # (regular, bold); first pair that exists wins
     ("C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/arialbd.ttf"),
@@ -188,6 +189,13 @@ def crop_marks(page: pymupdf.Page) -> None:
         y = Y0 + j * CARD
         page.draw_line((X0 - tick - 2, y), (X0 - 2, y), color=grey, width=0.4)
         page.draw_line((X0 + COLS * CARD + 2, y), (X0 + COLS * CARD + tick + 2, y), color=grey, width=0.4)
+    # A small plus where four inner card corners meet; it sits on the cut lines, so cutting removes it.
+    arm = PLUS_ARM * MM
+    for i in range(1, COLS):
+        for j in range(1, ROWS):
+            x, y = X0 + i * CARD, Y0 + j * CARD
+            page.draw_line((x - arm, y), (x + arm, y), color=grey, width=0.4)
+            page.draw_line((x, y - arm), (x, y + arm), color=grey, width=0.4)
 
 
 def fit_text(page, rect, text, size, fontname, fontfile, min_size=7.0) -> None:

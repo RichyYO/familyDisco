@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SongScan card designer</title>
+<style>
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font: 13px/1.35 system-ui, "Segoe UI", sans-serif; color: #222; display: flex; height: 100vh; }
+  #panel { width: 330px; flex: none; overflow-y: auto; background: #f5f5f2; border-right: 1px solid #ccc; padding: 10px 12px 40px; box-sizing: border-box; }
+  #stage { flex: 1; overflow: auto; background: #7d7d7d; padding: 24px; box-sizing: border-box; }
+  #sheets { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+  .sheet { position: relative; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.45); flex: none; overflow: hidden; }
+  .card { position: absolute; overflow: hidden; }
+  .guides .card { outline: 1px dashed rgba(0,0,0,.18); outline-offset: -1px; }
+  .card.snapx::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px solid #e11d48; z-index: 5; }
+  .card.snapy::before { content: ""; position: absolute; top: 50%; left: 0; right: 0; border-top: 1px solid #e11d48; z-index: 5; }
+  .frame { position: absolute; box-sizing: border-box; pointer-events: none; }
+  .mark { position: absolute; background: #8c8c8c; }
+  .el { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; cursor: move; user-select: none; }
+  .el .tw { position: relative; width: 100%; }
+  .el .t { position: relative; width: 100%; overflow-wrap: normal; white-space: normal; }
+  .el .t.ol { position: absolute; left: 0; top: 0; }
+  .el .t .s { display: inline-block; vertical-align: top; max-width: 100%; }
+  .grad { margin: 2px 0 8px 12px; padding: 6px 8px; border-left: 3px solid #cbd5e1; background: #fff; border-radius: 4px; }
+  .grad .stop { display: flex; gap: 6px; align-items: center; margin: 3px 0; }
+  .grad .stop input[type=number] { width: 60px; font: inherit; }
+  .grad .stop button, .grad .gb { border: 1px solid #aaa; background: #fff; border-radius: 4px; cursor: pointer; font: inherit; padding: 1px 7px; }
+  .tag { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; font: 600 10px/1 system-ui, sans-serif; background: rgba(255,255,255,.85); color: #333; padding: 2px 4px; border-bottom-right-radius: 4px; }
+  .card.ingenre { box-shadow: inset 0 0 0 3px #2563eb; }
+  .card.ingenre .tag { background: #2563eb; color: #fff; }
+  .mode { display: flex; gap: 4px; align-items: center; margin: 8px 0 2px; }
+  .mode button { white-space: nowrap; padding: 4px 10px; border: 1px solid #bbb; background: #fff; border-radius: 4px; cursor: pointer; font: inherit; }
+  .mode button.on { background: #111; color: #fff; border-color: #111; }
+  .mode select { font: inherit; flex: 1; }
+  .row.over > span:first-child { font-weight: 700; color: #1d4ed8; }
+  .row .rst { border: none; background: none; cursor: pointer; color: #1d4ed8; padding: 0 2px; font-size: 14px; }
+  .guides .el { outline: 1px dotted rgba(37,99,235,.35); }
+  .el.sel { outline: 1.5px dashed #2563eb !important; }
+  .el.over { outline: 2px solid #dc2626 !important; }
+  .handle { position: absolute; right: -6px; bottom: -6px; width: 10px; height: 10px; background: #2563eb; border: 1px solid #fff; cursor: nwse-resize; z-index: 3; }
+  h1 { font-size: 15px; margin: 0 0 8px; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #666; margin: 14px 0 4px; border-bottom: 1px solid #ddd; padding-bottom: 2px; }
+  .tabs { display: flex; gap: 4px; margin: 6px 0; }
+  .tabs button { flex: 1; padding: 6px 0; border: 1px solid #bbb; background: #fff; border-radius: 4px; cursor: pointer; font: inherit; }
+  .tabs button.on { background: #2563eb; color: #fff; border-color: #2563eb; }
+  .row { display: grid; grid-template-columns: 118px 1fr 64px; align-items: center; gap: 6px; margin: 3px 0; }
+  .row.two { grid-template-columns: 118px 1fr 64px; }
+  .row input[type=number] { width: 60px; box-sizing: border-box; font: inherit; }
+  .row input[type=range] { width: 100%; }
+  .row select { font: inherit; }
+  .checks { display: flex; gap: 12px; margin: 4px 0; }
+  .btns { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+  .btns button, .btns select { font: inherit; padding: 4px 8px; border: 1px solid #aaa; background: #fff; border-radius: 4px; cursor: pointer; }
+  .btns button:hover { background: #eef2ff; }
+  #status { font-size: 12px; color: #444; background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 6px; margin-top: 6px; white-space: pre-line; }
+  #status .bad { color: #dc2626; font-weight: 600; }
+  .hint { font-size: 11.5px; color: #666; margin: 4px 0; }
+  #modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 10; }
+  #modal.on { display: flex; }
+  #modal > div { background: #fff; padding: 14px; border-radius: 6px; width: min(640px, 90vw); }
+  #modal textarea { width: 100%; height: 50vh; font: 12px/1.3 Consolas, monospace; box-sizing: border-box; }
+  @media print {
+    @page { size: A4; margin: 0; }
+    body { display: block; height: auto; }
+    #panel, #modal { display: none !important; }
+    #stage { padding: 0; background: none; overflow: visible; }
+    #sheets { display: block; }
+    .sheet { box-shadow: none; break-after: page; }
+    .el, .card { outline: none !important; box-shadow: none !important; }
+    .tag { display: none; }
+    .handle { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="panel">
+  <h1>SongScan card designer</h1>
+  <div class="hint">Drag a text box on any card: every card follows. Drag the blue corner to resize. Arrow keys nudge 0.5&nbsp;mm (Shift: 5&nbsp;mm). Hold Alt while dragging to skip snapping. Ctrl+Z / Ctrl+Y undo and redo.</div>
+  <div class="mode">Edit:
+    <button id="modeAll">All cards</button><button id="modeGenre">One genre</button>
+    <select id="genre"></select>
+  </div>
+  <div class="hint" id="modeHint"></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="controls"></div>
+  <h2>Cards shown</h2>
+  <div class="btns">
+    <select id="set">
+      <option value="sample">The 12 sample cards</option>
+      <option value="random">Random, one per genre</option>
+      <option value="long">Longest text per genre</option>
+      <option value="all">All cards (fit check)</option>
+    </select>
+    <button id="reroll" title="New random pick">↻</button>
+  </div>
+  <div id="status"></div>
+  <h2>View</h2>
+  <div class="row"><span>Zoom</span><input type="range" id="zoom" min="1.5" max="10" step="0.1"><button id="fit">Fit</button></div>
+  <div class="checks"><label><input type="checkbox" id="guides" checked> Show guides</label></div>
+  <h2>Design</h2>
+  <div class="btns">
+    <button id="undo">Undo</button><button id="redo">Redo</button>
+    <button id="resetEl">Reset this tab</button><button id="resetAll">Reset all</button>
+  </div>
+  <div class="btns">
+    <button id="export">Export / import…</button>
+    <button id="print">Print backs</button>
+  </div>
+  <div class="hint">Print: A4, margins none, scale 100%. Prints the card backs only, at true size, for a quick look. The real duplex PDF comes from make_cards.py.</div>
+</div>
+<div id="stage"><div id="sheets"></div></div>
+<div id="modal"><div>
+  <b>Design JSON</b>: copy it and send it to Claude, or paste one here and press Apply. Text outlines are drawn outside the letters.
+  <textarea id="json" spellcheck="false"></textarea>
+  <div class="btns"><button id="copy">Copy</button><button id="download">Download</button><button id="apply">Apply pasted</button><button id="close">Close</button></div>
+</div></div>
+<script>
+"use strict";
+// [card, title, artist, year, genre] from songs/main.csv
+const ALL = [
+["0001", "Dancing Queen", "ABBA", "1976", "pop"],
+["0002", "Mr. Blue Sky", "Electric Light Orchestra", "1977", "pop"],
+["0003", "It's Raining Men", "The Weather Girls", "1982", "pop"],
+["0004", "Billie Jean", "Michael Jackson", "1983", "pop"],
+["0005", "Susanna", "VOF de Kunst / The Art Company", "1983", "pop"],
+["0006", "Like a Virgin", "Madonna", "1984", "pop"],
+["0007", "Camel By Camel", "Sandy Marton", "1985", "pop"],
+["0008", "Bamboléo", "Gipsy Kings", "1987", "pop"],
+["0009", "I Wanna Dance with Somebody", "Whitney Houston", "1987", "pop"],
+["0010", "Lambada", "Kaoma", "1989", "pop"],
+["0011", "Enjoy the Silence", "Depeche Mode", "1990", "pop"],
+["0012", "Macarena", "Los Del Rio", "1995", "pop"],
+["0013", "Scatman (Ski-Ba-Bop-Ba-Dop-Bop)", "Scatman John", "1995", "pop"],
+["0014", "Coco Jamboo", "Mr. President", "1996", "pop"],
+["0015", "Everybody (Backstreet's Back)", "Backstreet Boys", "1997", "pop"],
+["0016", "...Baby One More Time", "Britney Spears", "1998", "pop"],
+["0017", "I Want It That Way", "Backstreet Boys", "1999", "pop"],
+["0018", "Tu es foutu", "In-Grid", "2001", "pop"],
+["0019", "Can't Get You Out of My Head", "Kylie Minogue", "2001", "pop"],
+["0020", "Aserejé (The Ketchup Song)", "Las Ketchup", "2002", "pop"],
+["0021", "Single Ladies (Put a Ring on It)", "Beyoncé", "2008", "pop"],
+["0022", "Bad Romance", "Lady Gaga", "2009", "pop"],
+["0023", "Rolling in the Deep", "Adele", "2010", "pop"],
+["0024", "Baby", "Justin Bieber ft. Ludacris", "2010", "pop"],
+["0025", "Shape of You", "Ed Sheeran", "2017", "pop"],
+["0026", "Blinding Lights", "The Weeknd", "2019", "pop"],
+["0027", "Levitating", "Dua Lipa", "2020", "pop"],
+["0028", "As It Was", "Harry Styles", "2022", "pop"],
+["0029", "Flowers", "Miley Cyrus", "2023", "pop"],
+["0030", "WHERE IS MY HUSBAND!", "RAYE", "2025", "pop"],
+["0031", "BIRDS OF A FEATHER", "Billie Eilish", "2024", "pop"],
+["0032", "Do You Want to Know a Secret", "The Beatles", "1963", "rock"],
+["0033", "Oh, Pretty Woman", "Roy Orbison", "1964", "rock"],
+["0034", "(I Can't Get No) Satisfaction", "The Rolling Stones", "1965", "rock"],
+["0035", "Mas Que Nada", "Sérgio Mendes", "1966", "rock"],
+["0036", "Come Together", "The Beatles", "1969", "rock"],
+["0037", "Stairway to Heaven", "Led Zeppelin", "1971", "rock"],
+["0038", "Smoke on the Water", "Deep Purple", "1972", "rock"],
+["0039", "Bohemian Rhapsody", "Queen", "1975", "rock"],
+["0040", "Hotel California", "Eagles", "1976", "rock"],
+["0041", "Cold as Ice", "Foreigner", "1977", "rock"],
+["0042", "One Way or Another", "Blondie", "1978", "rock"],
+["0043", "Back in Black", "AC/DC", "1980", "rock"],
+["0044", "Should I Stay or Should I Go", "The Clash", "1982", "rock"],
+["0045", "Livin' on a Prayer", "Bon Jovi", "1986", "rock"],
+["0046", "Sweet Child o' Mine", "Guns N' Roses", "1987", "rock"],
+["0047", "Wicked Game", "Chris Isaak", "1989", "rock"],
+["0048", "Smells Like Teen Spirit", "Nirvana", "1991", "rock"],
+["0049", "Creep", "Radiohead", "1992", "rock"],
+["0050", "Mr. Jones", "Counting Crows", "1993", "rock"],
+["0051", "Ode to My Family", "The Cranberries", "1994", "rock"],
+["0052", "Wonderwall", "Oasis", "1995", "rock"],
+["0053", "All Star", "Smash Mouth", "1999", "rock"],
+["0054", "In the End", "Linkin Park", "2001", "rock"],
+["0055", "Can't Stop", "Red Hot Chili Peppers", "2002", "rock"],
+["0056", "Seven Nation Army", "The White Stripes", "2003", "rock"],
+["0057", "Mr. Brightside", "The Killers", "2003", "rock"],
+["0058", "Wake Me Up When September Ends", "Green Day", "2005", "rock"],
+["0059", "Supermassive Black Hole", "Muse", "2006", "rock"],
+["0060", "Pumped Up Kicks", "Foster the People", "2010", "rock"],
+["0061", "Do I Wanna Know?", "Arctic Monkeys", "2013", "rock"],
+["0062", "Take Me to Church", "Hozier", "2013", "rock"],
+["0063", "Beggin'", "Måneskin", "2017", "rock"],
+["0064", "Ghosts Again", "Depeche Mode", "2023", "rock"],
+["0065", "The Emptiness Machine", "Linkin Park", "2024", "rock"],
+["0066", "Rapper's Delight", "The Sugarhill Gang", "1979", "hiphop"],
+["0067", "It's Tricky", "Run-D.M.C.", "1986", "hiphop"],
+["0068", "Nuthin' but a 'G' Thang", "Dr. Dre ft. Snoop Dogg", "1992", "hiphop"],
+["0069", "C.R.E.A.M.", "Wu-Tang Clan", "1993", "hiphop"],
+["0070", "You Know How We Do It", "Ice Cube", "1993", "hiphop"],
+["0071", "Juicy", "The Notorious B.I.G.", "1994", "hiphop"],
+["0072", "Gangsta's Paradise", "Coolio ft. L.V.", "1995", "hiphop"],
+["0073", "California Love", "2Pac ft. Dr. Dre", "1995", "hiphop"],
+["0074", "I Wish", "Skee-Lo", "1995", "hiphop"],
+["0075", "Hypnotize", "The Notorious B.I.G.", "1997", "hiphop"],
+["0076", "Freestyler", "Bomfunk MC's", "1999", "hiphop"],
+["0077", "Butterfly", "Crazy Town", "2000", "hiphop"],
+["0078", "Ms. Jackson", "OutKast", "2000", "hiphop"],
+["0079", "Family Affair", "Mary J. Blige", "2001", "hiphop"],
+["0080", "Lose Yourself", "Eminem", "2002", "hiphop"],
+["0081", "In da Club", "50 Cent", "2003", "hiphop"],
+["0082", "Gold Digger", "Kanye West ft. Jamie Foxx", "2005", "hiphop"],
+["0083", "Remember the Name", "Fort Minor", "2005", "hiphop"],
+["0084", "Crank That (Soulja Boy)", "Soulja Boy Tell 'Em", "2007", "hiphop"],
+["0085", "American Boy", "Estelle ft. Kanye West", "2008", "hiphop"],
+["0086", "Moment 4 Life", "Nicki Minaj ft. Drake", "2010", "hiphop"],
+["0087", "Fancy", "Iggy Azalea ft. Charli XCX", "2014", "hiphop"],
+["0088", "HUMBLE.", "Kendrick Lamar", "2017", "hiphop"],
+["0089", "Industry Baby", "Lil Nas X ft. Jack Harlow", "2021", "hiphop"],
+["0090", "Houdini", "Eminem", "2024", "hiphop"],
+["0091", "In the Mood", "Glenn Miller Orchestra", "1939", "jazz"],
+["0092", "Strange Fruit", "Billie Holiday", "1939", "jazz"],
+["0093", "Take the 'A' Train", "Duke Ellington", "1941", "jazz"],
+["0094", "Ornithology", "Charlie Parker", "1946", "jazz"],
+["0095", "'Round Midnight", "Thelonious Monk", "1947", "jazz"],
+["0096", "So What", "Miles Davis", "1959", "jazz"],
+["0097", "Take Five", "Dave Brubeck Quartet", "1959", "jazz"],
+["0098", "My Favorite Things", "John Coltrane", "1961", "jazz"],
+["0099", "The Girl from Ipanema", "Stan Getz & João Gilberto ft. Astrud Gilberto", "1964", "jazz"],
+["0100", "Feeling Good", "Nina Simone", "1965", "jazz"],
+["0101", "What a Wonderful World", "Louis Armstrong", "1967", "jazz"],
+["0102", "Cantaloupe Island", "Herbie Hancock", "1964", "jazz"],
+["0103", "Smooth Operator", "Sade", "1984", "jazz"],
+["0104", "Canon in D", "Johann Pachelbel", "1680", "classical"],
+["0105", "The Four Seasons", "Antonio Vivaldi", "1725", "classical"],
+["0106", "Toccata and Fugue in D Minor", "Johann Sebastian Bach", "1704", "classical"],
+["0107", "Eine kleine Nachtmusik", "Wolfgang Amadeus Mozart", "1787", "classical"],
+["0108", "Symphony No. 5", "Ludwig van Beethoven", "1808", "classical"],
+["0109", "Für Elise", "Ludwig van Beethoven", "1810", "classical"],
+["0110", "Symphony No. 9 (Ode to Joy)", "Ludwig van Beethoven", "1824", "classical"],
+["0111", "Nocturne in E-flat Major, Op. 9 No. 2", "Frédéric Chopin", "1832", "classical"],
+["0112", "Ride of the Valkyries", "Richard Wagner", "1870", "classical"],
+["0113", "Swan Lake", "Pyotr Ilyich Tchaikovsky", "1877", "classical"],
+["0114", "Dance of the Sugar Plum Fairy", "Pyotr Ilyich Tchaikovsky", "1892", "classical"],
+["0115", "Clair de Lune", "Claude Debussy", "1905", "classical"],
+["0116", "The Model", "Kraftwerk", "1978", "electronic"],
+["0117", "Blue Monday", "New Order", "1983", "electronic"],
+["0118", "Buona Sera Ciao Ciao", "Mauro", "1987", "electronic"],
+["0119", "Drive / Driven", "Yello", "1991", "electronic"],
+["0120", "Children", "Robert Miles", "1995", "electronic"],
+["0121", "Around the World", "Daft Punk", "1997", "electronic"],
+["0122", "Sandstorm", "Darude", "1999", "electronic"],
+["0123", "Lady (Hear Me Tonight)", "Modjo", "2000", "electronic"],
+["0124", "Satisfaction", "Benny Benassi presents The Biz", "2002", "electronic"],
+["0125", "Axel F", "Crazy Frog", "2005", "electronic"],
+["0126", "When Love Takes Over", "David Guetta ft. Kelly Rowland", "2009", "electronic"],
+["0127", "S&M", "Rihanna", "2010", "electronic"],
+["0128", "Levels", "Avicii", "2011", "electronic"],
+["0129", "Don't You Worry Child", "Swedish House Mafia ft. John Martin", "2012", "electronic"],
+["0130", "Animals", "Martin Garrix", "2013", "electronic"],
+["0131", "Summer", "Calvin Harris", "2014", "electronic"],
+["0132", "Prayer in C", "Lilly Wood & The Prick and Robin Schulz", "2014", "electronic"],
+["0133", "Cold Heart", "Elton John & Dua Lipa", "2021", "electronic"],
+["0134", "yes, and?", "Ariana Grande", "2024", "electronic"],
+["0135", "Dracula", "Tame Impala & JENNIE", "2026", "electronic"],
+["0136", "Your Cheatin' Heart", "Hank Williams", "1953", "country"],
+["0137", "Ring of Fire", "Johnny Cash", "1963", "country"],
+["0138", "These Boots Are Made for Walkin'", "Nancy Sinatra", "1966", "country"],
+["0139", "Take Me Home, Country Roads", "John Denver", "1971", "country"],
+["0140", "Jolene", "Dolly Parton", "1973", "country"],
+["0141", "The Gambler", "Kenny Rogers", "1978", "country"],
+["0142", "On the Road Again", "Willie Nelson", "1980", "country"],
+["0143", "She Used to Love Me a Lot", "Johnny Cash", "2014", "country"],
+["0144", "Man! I Feel Like a Woman!", "Shania Twain", "1997", "country"],
+["0145", "Before He Cheats", "Carrie Underwood", "2005", "country"],
+["0146", "Love Story", "Taylor Swift", "2008", "country"],
+["0147", "Tennessee Whiskey", "Chris Stapleton", "2015", "country"],
+["0148", "Old Town Road", "Lil Nas X", "2018", "country"],
+["0149", "Hit the Road Jack", "Ray Charles", "1961", "rnb"],
+["0150", "Stand by Me", "Ben E. King", "1961", "rnb"],
+["0151", "Ain't No Mountain High Enough", "Marvin Gaye and Tammi Terrell", "1967", "rnb"],
+["0152", "Respect", "Aretha Franklin", "1967", "rnb"],
+["0153", "What's Going On", "Marvin Gaye", "1971", "rnb"],
+["0154", "Let's Stay Together", "Al Green", "1971", "rnb"],
+["0155", "Superstition", "Stevie Wonder", "1972", "rnb"],
+["0156", "Ain't No Sunshine", "Bill Withers", "1971", "rnb"],
+["0157", "Ma Baker", "Boney M.", "1977", "rnb"],
+["0158", "How Deep Is Your Love", "Bee Gees", "1977", "rnb"],
+["0159", "September", "Earth, Wind & Fire", "1978", "rnb"],
+["0160", "Careless Whisper", "George Michael", "1984", "rnb"],
+["0161", "Remember the Time", "Michael Jackson", "1992", "rnb"],
+["0162", "No Scrubs", "TLC", "1999", "rnb"],
+["0163", "Say My Name", "Destiny's Child", "1999", "rnb"],
+["0164", "Fallin'", "Alicia Keys", "2001", "rnb"],
+["0165", "Yeah!", "Usher ft. Lil Jon & Ludacris", "2004", "rnb"],
+["0166", "Umbrella", "Rihanna ft. Jay-Z", "2007", "rnb"],
+["0167", "The Lazy Song", "Bruno Mars", "2011", "rnb"],
+["0168", "Remember Me", "Daley ft. Jessie J", "2012", "rnb"],
+["0169", "Can't Feel My Face", "The Weeknd", "2015", "rnb"],
+["0170", "Lose Control", "Teddy Swims", "2023", "rnb"],
+["0171", "Bad Dreams", "Teddy Swims", "2024", "rnb"],
+["0172", "White Christmas", "Bing Crosby", "1942", "christmas"],
+["0173", "The Christmas Song (Merry Christmas to You)", "The Nat King Cole Trio", "1946", "christmas"],
+["0174", "Jingle Bell Rock", "Bobby Helms", "1957", "christmas"],
+["0175", "Rockin' Around the Christmas Tree", "Brenda Lee", "1958", "christmas"],
+["0176", "It's the Most Wonderful Time of the Year", "Andy Williams", "1963", "christmas"],
+["0177", "Feliz Navidad", "José Feliciano", "1970", "christmas"],
+["0178", "Happy Xmas (War Is Over)", "John Lennon & Yoko Ono", "1971", "christmas"],
+["0179", "Last Christmas", "Wham!", "1984", "christmas"],
+["0180", "All I Want for Christmas Is You", "Mariah Carey", "1994", "christmas"],
+["0181", "Underneath the Tree", "Kelly Clarkson", "2013", "christmas"],
+["0182", "Santa Tell Me", "Ariana Grande", "2014", "christmas"],
+["0183", "Snowman", "Sia", "2017", "christmas"],
+["0184", "Leliumoj", "Veronika Povilionienė", "1890", "lithuanian"],
+["0185", "Žalioj girioj stadalėlis", "Petras Zalanskas", "1971", "lithuanian"],
+["0186", "Pirmas šienas („Ant tėvo dalgio ašmenų“)", "Jonis", "1999", "lithuanian"],
+["0187", "Kai sirpsta vyšnios Suvalkijoj", "Vytautas Kernagis", "1986", "lithuanian"],
+["0188", "Kažkas atsitiko", "Antis", "1987", "lithuanian"],
+["0189", "Margarita", "RONDO", "1987", "lithuanian"],
+["0190", "Laužo šviesa", "Foje", "1989", "lithuanian"],
+["0191", "Medžiai be lapų", "Poliarizuoti stiklai", "1990", "lithuanian"],
+["0192", "Vandens ženklai", "Hiperbolė", "1991", "lithuanian"],
+["0193", "Vaikystės stogas", "Foje", "1992", "lithuanian"],
+["0194", "Trys milijonai", "Marijonas Mikutavičius", "2000", "lithuanian"],
+["0195", "Dėl Tavęs", "Džordana Butkutė", "2001", "lithuanian"],
+["0196", "Bye Bye", "Mokinukės", "2004", "lithuanian"],
+["0197", "Nebijok", "Jurga", "2005", "lithuanian"],
+["0198", "Aukso pieva", "Jurga", "2005", "lithuanian"],
+["0199", "9 Danguj", "69 Danguje", "2006", "lithuanian"],
+["0200", "We Are the Winners", "LT United", "2006", "lithuanian"],
+["0201", "Noriu žinoti", "SEL ft. Greta & Soliaris", "2009", "lithuanian"],
+["0202", "Pasiklydęs žmogus", "Sasha Song", "2009", "lithuanian"],
+["0203", "Nes aš tik vėjas", "SEL", "2010", "lithuanian"],
+["0204", "Aš bėgu", "Lauris Reiniks", "2010", "lithuanian"],
+["0205", "Lower Than The Ground", "Leon Somov & Jazzu", "2013", "lithuanian"],
+["0206", "Ką tu su manim darai?", "Leon Somov & Jazzu", "2014", "lithuanian"],
+["0207", "Nieko verta", "Donny Montell & SEL", "2017", "lithuanian"],
+["0208", "On Fire", "The Roop", "2020", "lithuanian"],
+["0209", "Važuoja Kukucis", "Rokas Kašėta", "2020", "lithuanian"],
+["0210", "Discoteque", "The Roop", "2021", "lithuanian"],
+["0211", "SOS El Planeta", "Planeta Polar", "2021", "lithuanian"],
+["0212", "Atsukim laiką", "Adrina", "2022", "lithuanian"],
+["0213", "Pasaka", "Jessica Shy & Elayork", "2023", "lithuanian"],
+["0214", "Biznis", "Proflame", "2023", "lithuanian"],
+["0215", "Tarp geltonų rūtų", "Jessica Shy & GJan", "2024", "lithuanian"],
+["0216", "Luktelk", "Silvester Belt", "2024", "lithuanian"],
+["0217", "Saulė nesileis", "Jessica Shy", "2026", "lithuanian"],
+["0218", "The Pink Panther Theme", "Henry Mancini", "1963", "movie"],
+["0219", "Speak Softly, Love (The Godfather)", "Nino Rota", "1972", "movie"],
+["0220", "Gonna Fly Now (Rocky)", "Bill Conti", "1976", "movie"],
+["0221", "Star Wars Main Theme", "John Williams", "1977", "movie"],
+["0222", "The Simpsons Theme", "Danny Elfman", "1989", "movie"],
+["0223", "Somewhere in My Memory (Home Alone)", "John Williams", "1990", "movie"],
+["0224", "Misirlou (Pulp Fiction)", "Dick Dale & His Del-Tones", "1994", "movie"],
+["0225", "I'll Be There for You (Friends)", "The Rembrandts", "1995", "movie"],
+["0226", "Never an Absolution (Titanic)", "James Horner", "1997", "movie"],
+["0227", "Woke Up This Morning (The Sopranos)", "Alabama 3", "1997", "movie"],
+["0228", "Hedwig's Theme (Harry Potter)", "John Williams", "2001", "movie"],
+["0229", "Fairytale (Shrek)", "Harry Gregson-Williams & John Powell", "2001", "movie"],
+["0230", "He's a Pirate (Pirates of the Caribbean)", "Klaus Badelt & Hans Zimmer", "2003", "movie"],
+["0231", "Merry-Go-Round of Life (Howl's Moving Castle)", "Joe Hisaishi", "2004", "movie"],
+["0232", "I Like to Move It (Madagascar)", "Reel 2 Real ft. The Mad Stuntman", "2005", "movie"],
+["0233", "Desperate Housewives Theme", "Danny Elfman", "2004", "movie"],
+["0234", "The Best of Both Worlds", "Hannah Montana", "2006", "movie"],
+["0235", "Main Title (Game of Thrones)", "Ramin Djawadi", "2011", "movie"],
+["0236", "Red Right Hand (Peaky Blinders)", "Nick Cave & The Bad Seeds", "2013", "movie"],
+["0237", "Come and Get Your Love (Guardians of the Galaxy)", "Redbone", "2014", "movie"],
+["0238", "Stranger Things Theme", "Kyle Dixon & Michael Stein", "2016", "movie"],
+["0239", "Enemy (Arcane)", "Imagine Dragons & JID", "2021", "movie"]
+];
+const SAMPLE = ["0001","0032","0066","0099","0104","0129","0136","0151","0173","0185","0186","0237"];
+const FONTS = ["Arial","Arial Black","Verdana","Tahoma","Trebuchet MS","Segoe UI","Georgia","Times New Roman","Courier New","Impact","Comic Sans MS"];
+const KEYS = ["year", "title", "artist"];
+const FIELD = { title: 1, artist: 2, year: 3 };
+const NAMES = { card: "Card", year: "Year", title: "Title", artist: "Artist" };
+const PT = 25.4 / 72;              // mm per point
+const CARD = 60, COLS = 3, ROWS = 4;
+const X0 = (210 - COLS * CARD) / 2, Y0 = (297 - ROWS * CARD) / 2;
+const STORE = "songscan.cardDesign";
+
+function elDefault(x, y, w, h, size, bold) {
+  return { visible: true, x, y, w, h, font: "Arial", bold, italic: false, upper: false,
+    size, minSize: 7, lineHeight: 1.12, align: "center", valign: "top",
+    color: "#000000", strokeWidth: 0, stroke: "#ffffff", rotate: 0,
+    boxFill: null, boxBorderWidth: 0, boxBorder: "#000000", boxRadius: 0, pad: 0, gradient: null };
+}
+// Yellow, green, red in three equal bands down the letters.
+const LT_FLAG = { angle: 180, blend: "bands", stops: [
+  { color: "#fdb913", at: 0 }, { color: "#006a44", at: 33.3 }, { color: "#c1272d", at: 66.7 }] };
+// Placement, fonts and sizes settled by Red on 2026-12-08.
+const DEFAULT = {
+  card: { fill: "#ffffff", borderWidth: 0, border: "#000000", borderInset: 3, borderRadius: 0 },
+  year: Object.assign(elDefault(5, 21, 50, 18, 45, true), { font: "Segoe UI", color: "#f8823a", strokeWidth: 1, stroke: "#000000" }),
+  title: Object.assign(elDefault(5, 39.5, 50, 17, 12, false), { font: "Segoe UI", valign: "middle" }),
+  artist: Object.assign(elDefault(5, 7.5, 50, 11, 13, true), { font: "Segoe UI", valign: "middle" }),
+  // Year colours per genre, as Red sent them on 2026-12-08.
+  genres: {
+    pop: { year: { color: "#fc67d3" } },
+    rock: { year: { color: "#000000", stroke: "#ffffff" } },
+    hiphop: { year: { color: "#ff4f4f" } },
+    jazz: { year: { color: "#b16cfd" } },
+    classical: { year: { color: "#ffffff" } },
+    electronic: { year: { color: "#64eefd" } },
+    country: { year: { color: "#fbd34a" } },
+    rnb: { year: { color: "#fe7e29" } },
+    christmas: { year: { color: "#37c80d", stroke: "#f20000" } },
+    movie: { year: { color: "#486cff", stroke: "#ffffff" } },
+    lithuanian: { year: { gradient: LT_FLAG } },
+  },
+};
+// Colours a genre may set for itself; everything else is shared by all cards.
+const EL_COLOURS = ["color", "gradient", "stroke", "boxFill", "boxBorder"];
+const GENRE_KEYS = { card: ["fill", "border"], year: EL_COLOURS, title: EL_COLOURS, artist: EL_COLOURS };
+// Gradient: { angle (CSS degrees, 180 = top to bottom), blend: "bands" | "smooth", stops: [{ color, at }] }.
+// "at" is % of the gradient box: from the top of the capitals on the first line to the baseline of
+// the last line, across the longest line. Smooth: the colour sits at "at". Bands: the colour starts at "at".
+const clone = o => JSON.parse(JSON.stringify(o));
+function withDefaults(d) {
+  const out = clone(DEFAULT);
+  for (const k of ["card", ...KEYS]) if (d && d[k]) Object.assign(out[k], d[k]);
+  if (d && d.genres) out.genres = clone(d.genres);
+  // A design saved before the flag became the default gets it too; a gradient switched off (null) stays off.
+  const lt = ((out.genres.lithuanian ||= {}).year ||= {});
+  if (lt.gradient === undefined) lt.gradient = clone(LT_FLAG);
+  return out;
+}
+// The design one element (or the card) has on a card of genre g.
+const eff = (k, g) => Object.assign({}, D[k], (D.genres[g] || {})[k]);
+
+// Storage can throw (data: URLs, some privacy modes); the designer still works without it.
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem(STORE) || "null"); } catch { return null; } },
+  set(v) { try { localStorage.setItem(STORE, v); } catch {} },
+};
+let D = withDefaults(store.get());
+let sel = "title", S = 3, guides = true, cards = [], mode = "all", genre = "";
+let hist = [JSON.stringify(D)], hi = 0;
+
+function commit() {
+  const j = JSON.stringify(D);
+  if (j === hist[hi]) return;
+  hist = hist.slice(0, hi + 1); hist.push(j);
+  if (hist.length > 300) hist.shift();
+  hi = hist.length - 1;
+  store.set(j);
+}
+function goto(i) {
+  if (i < 0 || i >= hist.length) return;
+  hi = i; D = JSON.parse(hist[hi]); store.set(hist[hi]);
+  render(); refreshPanel();
+}
+
+// ---------- card sets ----------
+const byGenre = {};
+for (const c of ALL) (byGenre[c[4]] ||= []).push(c);
+function pickSet(kind) {
+  if (kind === "sample") return SAMPLE.map(n => ALL.find(c => c[0] === n)).filter(Boolean);
+  if (kind === "all") return ALL.slice();
+  const out = [];
+  for (const g of Object.keys(byGenre)) {
+    const list = byGenre[g];
+    out.push(kind === "long"
+      ? list.reduce((a, b) => (b[1].length + b[2].length > a[1].length + a[2].length ? b : a))
+      : list[Math.floor(Math.random() * list.length)]);
+  }
+  const rest = ALL.filter(c => !out.includes(c));
+  while (out.length % 12) {
+    out.push(kind === "long"
+      ? rest.sort((a, b) => b[1].length + b[2].length - a[1].length - a[2].length).shift()
+      : rest.splice(Math.floor(Math.random() * rest.length), 1)[0]);
+  }
+  return out;
+}
+
+// ---------- rendering ----------
+const $ = id => document.getElementById(id);
+const px = mm => mm * S + "px";
+function box(node, x, y, w, h) {
+  node.style.left = px(x); node.style.top = px(y); node.style.width = px(w); node.style.height = px(h);
+}
+function div(cls, parent) { const d = document.createElement("div"); d.className = cls; if (parent) parent.append(d); return d; }
+
+function cropMarks(sheet) {
+  const tick = 6, gap = 2, w = 0.4 * PT;
+  const line = (x, y, lw, lh) => box(div("mark", sheet), x, y, lw, lh);
+  for (let i = 0; i <= COLS; i++) {
+    const x = X0 + i * CARD - w / 2;
+    line(x, Y0 - tick - gap, w, tick);
+    line(x, Y0 + ROWS * CARD + gap, w, tick);
+  }
+  for (let j = 0; j <= ROWS; j++) {
+    const y = Y0 + j * CARD - w / 2;
+    line(X0 - tick - gap, y, tick, w);
+    line(X0 + COLS * CARD + gap, y, tick, w);
+  }
+  const arm = 2.5;
+  for (let i = 1; i < COLS; i++) for (let j = 1; j < ROWS; j++) {
+    const x = X0 + i * CARD, y = Y0 + j * CARD;
+    line(x - arm, y - w / 2, 2 * arm, w);
+    line(x - w / 2, y - arm, w, 2 * arm);
+  }
+}
+
+function makeEl(k, e, c) {
+  const el = div("el");
+  el.dataset.k = k;
+  box(el, e.x, e.y, e.w, e.h);
+  el.style.transform = e.rotate ? `rotate(${e.rotate}deg)` : "";
+  el.style.padding = px(e.pad);
+  el.style.background = e.boxFill || "transparent";
+  el.style.border = e.boxBorderWidth > 0 ? `${px(e.boxBorderWidth)} solid ${e.boxBorder}` : "none";
+  el.style.borderRadius = px(e.boxRadius);
+  el.style.justifyContent = { top: "flex-start", middle: "center", bottom: "flex-end" }[e.valign];
+  const tw = div("tw", el);
+  const text = c[FIELD[k]];
+  const layer = cls => {
+    const t = div(cls, tw);
+    div("s", t).textContent = e.upper ? text.toLocaleUpperCase("lt") : text;
+    t.style.fontFamily = `"${e.font}", Arial, sans-serif`;
+    t.style.fontWeight = e.bold ? "700" : "400";
+    t.style.fontStyle = e.italic ? "italic" : "normal";
+    t.style.textAlign = e.align;
+    t.style.lineHeight = e.lineHeight;
+    return t;
+  };
+  // Outline outside the letters: a stroked copy at twice the width sits behind the plain text,
+  // so the inner half is covered and the letters keep their full size. The PDF does the same.
+  if (e.strokeWidth > 0) {
+    const ol = layer("t ol");
+    ol.style.color = e.stroke;
+    ol.style.webkitTextStroke = `${px(2 * e.strokeWidth * PT)} ${e.stroke}`;
+  }
+  layer("t main").style.color = e.color;
+  if (sel === k) { el.classList.add("sel"); div("handle", el); }
+  return el;
+}
+
+// Shrink each text in 0.5 pt steps until it fits its box, like make_cards.fit_text.
+function fit(el, e, report) {
+  const t = el.querySelector(".t.main"), layers = el.querySelectorAll(".t");
+  const avail = el.clientHeight - 2 * e.pad * S + 0.5;
+  let size = e.size;
+  for (;;) {
+    for (const n of layers) n.style.fontSize = px(size * PT);
+    const fits = t.offsetHeight <= avail && t.scrollWidth <= t.clientWidth + 0.5;
+    if (fits) break;
+    if (size - 0.5 < e.minSize) { el.classList.add("over"); report.over.push(el); break; }
+    size -= 0.5;
+  }
+  if (size < e.size) report.shrunk[el.dataset.k].push(size);
+  if (e.gradient) applyGradient(el, e, size);
+}
+
+const metricsCtx = document.createElement("canvas").getContext("2d");
+function cssGradient(g, map) {
+  const st = g.stops.slice().sort((a, b) => a.at - b.at), parts = [];
+  st.forEach((s, i) => {
+    if (g.blend === "bands") {
+      const end = i + 1 < st.length ? st[i + 1].at : 100;
+      parts.push(`${s.color} ${map(s.at)}%`, `${s.color} ${map(end)}%`);
+    } else parts.push(`${s.color} ${map(s.at)}%`);
+  });
+  return `linear-gradient(${g.angle}deg, ${parts.join(", ")})`;
+}
+// The gradient is painted over the whole text (so accents and descenders get colour too), with its
+// stops moved so that 0-100 % lands on the gradient box (see the "Gradient:" comment by GENRE_KEYS).
+function applyGradient(el, e, sizePt) {
+  const span = el.querySelector(".t.main .s"), g = e.gradient;
+  const fs = sizePt * PT * S, LH = fs * e.lineHeight;
+  metricsCtx.font = `${e.italic ? "italic " : ""}${e.bold ? 700 : 400} ${fs}px "${e.font}"`;
+  const m = metricsCtx.measureText("H");
+  const fa = m.fontBoundingBoxAscent, fd = m.fontBoundingBoxDescent, cap = m.actualBoundingBoxAscent;
+  const W = span.offsetWidth, H = span.offsetHeight, n = Math.max(1, Math.round(H / LH));
+  const half = (LH - (fa + fd)) / 2;
+  const top = half + fa - cap, bottom = (n - 1) * LH + half + fa;
+  const a = g.angle * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a);
+  const Lg = Math.abs(W * dx) + Math.abs((bottom - top) * dy), Ls = Math.abs(W * dx) + Math.abs(H * dy);
+  const off = ((top + bottom) / 2 - H / 2) * dy;
+  const map = p => ((((off + (p / 100 - 0.5) * Lg) / Ls) + 0.5) * 100).toFixed(2);
+  span.style.backgroundImage = cssGradient(g, map);
+  span.style.webkitBackgroundClip = "text";
+  span.style.backgroundClip = "text";
+  span.style.color = "transparent";
+}
+
+let lastReport = null;
+function render() {
+  const host = $("sheets");
+  host.innerHTML = "";
+  host.classList.toggle("guides", guides && !printing);
+  const report = { over: [], shrunk: { year: [], title: [], artist: [] } };
+  const pending = [];
+  for (let s = 0; s < cards.length; s += 12) {
+    const sheet = div("sheet", host);
+    sheet.style.width = px(210); sheet.style.height = px(printing ? 296.5 : 297);
+    cropMarks(sheet);
+    cards.slice(s, s + 12).forEach((c, i) => {
+      const cd = div("card", sheet), g = c[4], cs = eff("card", g);
+      box(cd, X0 + (i % COLS) * CARD, Y0 + Math.floor(i / COLS) * CARD, CARD, CARD);
+      cd.style.background = cs.fill;
+      cd.dataset.card = c[0];
+      cd.dataset.genre = g;
+      if (mode === "genre" && g === genre) cd.classList.add("ingenre");
+      if (cs.borderWidth > 0) {
+        const f = div("frame", cd), inset = cs.borderInset;
+        box(f, inset, inset, CARD - 2 * inset, CARD - 2 * inset);
+        f.style.border = `${px(cs.borderWidth)} solid ${cs.border}`;
+        f.style.borderRadius = px(cs.borderRadius);
+      }
+      for (const k of KEYS) {
+        const e = eff(k, g);
+        if (!e.visible) continue;
+        const el = makeEl(k, e, c);
+        el.dataset.card = c[0];
+        cd.append(el);
+        pending.push([el, e]);
+      }
+      if (guides && !printing) div("tag", cd).textContent = g;
+    });
+  }
+  for (const [el, e] of pending) fit(el, e, report);
+  lastReport = report;
+  showStatus();
+}
+
+function showStatus() {
+  const r = lastReport, lines = [];
+  lines.push(`${cards.length} cards on ${Math.ceil(cards.length / 12)} sheet(s).`);
+  for (const k of KEYS) {
+    const sh = r.shrunk[k];
+    if (sh.length) lines.push(`${NAMES[k]} shrunk on ${sh.length} card(s), smallest ${Math.min(...sh)} pt.`);
+  }
+  const own = Object.keys(D.genres).filter(g => Object.values(D.genres[g]).some(o => Object.keys(o).length));
+  if (own.length) lines.push(`Own colours: ${own.join(", ")}.`);
+  $("status").textContent = lines.join("\n");
+  if (r.over.length) {
+    const b = document.createElement("div");
+    b.className = "bad";
+    b.textContent = `Doesn't fit even at the minimum size (red): ` +
+      r.over.map(el => `${el.dataset.card} ${el.dataset.k}`).join(", ") +
+      ". The generator would refuse these.";
+    $("status").append(b);
+  }
+}
+
+// ---------- panel ----------
+const ELEM_SPEC = [
+  { hdr: "Text" },
+  { checks: [["visible", "Show"], ["bold", "Bold"], ["italic", "Italic"], ["upper", "CAPITALS"]] },
+  { key: "font", label: "Font", type: "select", options: FONTS },
+  { key: "size", label: "Size (pt)", type: "num", min: 4, max: 100, step: 0.5 },
+  { key: "minSize", label: "Shrink to min (pt)", type: "num", min: 4, max: 100, step: 0.5 },
+  { key: "lineHeight", label: "Line spacing", type: "num", min: 0.7, max: 2, step: 0.02 },
+  { key: "align", label: "Align", type: "select", options: ["left", "center", "right"] },
+  { key: "valign", label: "Vertical", type: "select", options: ["top", "middle", "bottom"] },
+  { key: "rotate", label: "Rotation (°)", type: "num", min: -180, max: 180, step: 1 },
+  { key: "color", label: "Text colour", type: "color" },
+  { key: "gradient", label: "Gradient", type: "gradient" },
+  { key: "strokeWidth", label: "Text outline (pt)", type: "num", min: 0, max: 4, step: 0.1 },
+  { key: "stroke", label: "Outline colour", type: "color" },
+  { hdr: "Box (mm, from the card's top-left)" },
+  { key: "x", label: "X", type: "num", min: -30, max: 60, step: 0.5 },
+  { key: "y", label: "Y", type: "num", min: -30, max: 60, step: 0.5 },
+  { key: "w", label: "Width", type: "num", min: 3, max: 90, step: 0.5 },
+  { key: "h", label: "Height", type: "num", min: 3, max: 90, step: 0.5 },
+  { key: "boxFill", label: "Box fill", type: "colorOpt" },
+  { key: "boxBorderWidth", label: "Box border (mm)", type: "num", min: 0, max: 5, step: 0.1 },
+  { key: "boxBorder", label: "Border colour", type: "color" },
+  { key: "boxRadius", label: "Corner radius (mm)", type: "num", min: 0, max: 30, step: 0.5 },
+  { key: "pad", label: "Padding (mm)", type: "num", min: 0, max: 10, step: 0.5 },
+];
+const CARD_SPEC = [
+  { hdr: "Background" },
+  { key: "fill", label: "Card colour", type: "color" },
+  { hdr: "Frame" },
+  { key: "borderWidth", label: "Frame width (mm)", type: "num", min: 0, max: 8, step: 0.1 },
+  { key: "border", label: "Frame colour", type: "color" },
+  { key: "borderInset", label: "Inset from edge (mm)", type: "num", min: 0, max: 20, step: 0.5 },
+  { key: "borderRadius", label: "Corner radius (mm)", type: "num", min: 0, max: 30, step: 0.5 },
+  { hdr: "Note" },
+  { note: "Colour that runs to the card edge depends on cutting exactly on the line; a white edge shows up if a cut drifts. An inset frame hides that." },
+];
+
+let binders = [];
+function buildPanel() {
+  $("tabs").innerHTML = "";
+  for (const k of ["card", ...KEYS]) {
+    const b = document.createElement("button");
+    b.textContent = NAMES[k];
+    b.className = k === sel ? "on" : "";
+    b.onclick = () => { sel = k; buildPanel(); render(); };
+    $("tabs").append(b);
+  }
+  $("modeAll").className = mode === "all" ? "on" : "";
+  $("modeGenre").className = mode === "genre" ? "on" : "";
+  $("genre").style.visibility = mode === "genre" ? "visible" : "hidden";
+  $("genre").value = genre;
+  $("modeHint").textContent = mode === "genre"
+    ? `Click a card to pick its genre. Colours set here apply to every ${genre} card; placement, fonts and sizes stay shared. Bold labels are ${genre}'s own colours; ↺ goes back to the shared one.`
+    : "Changes apply to every card. Genres with their own colours keep them.";
+  $("resetEl").textContent = mode === "genre" ? `Clear ${genre}'s ${NAMES[sel].toLowerCase()} colours` : "Reset this tab";
+  const host = $("controls");
+  host.innerHTML = "";
+  binders = [];
+  const own = () => ((D.genres[genre] ||= {})[sel] ||= {});
+  const get = key => mode === "genre" ? eff(sel, genre)[key] : D[sel][key];
+  const put = (key, v) => { if (mode === "genre") own()[key] = v; else D[sel][key] = v; };
+  let specs = sel === "card" ? CARD_SPEC : ELEM_SPEC;
+  if (mode === "genre") specs = specs.filter(sp => GENRE_KEYS[sel].includes(sp.key));
+  for (const sp of specs) {
+    if (sp.hdr) { const h = document.createElement("h2"); h.textContent = sp.hdr; host.append(h); continue; }
+    if (sp.note) { const n = div("hint", host); n.textContent = sp.note; continue; }
+    if (sp.checks) {
+      const row = div("checks", host);
+      for (const [key, label] of sp.checks) {
+        const l = document.createElement("label"), i = document.createElement("input");
+        i.type = "checkbox";
+        i.onchange = () => { put(key, i.checked); render(); commit(); };
+        l.append(i, " " + label); row.append(l);
+        binders.push(() => { i.checked = !!get(key); });
+      }
+      continue;
+    }
+    const row = div("row", host), lab = document.createElement("span");
+    lab.textContent = sp.label; row.append(lab);
+    const live = v => { put(sp.key, v); render(); markOwn(); };
+    const markOwn = () => {
+      const has = mode === "genre" && D.genres[genre] && D.genres[genre][sel] && sp.key in D.genres[genre][sel];
+      row.classList.toggle("over", !!has);
+      if (rst) rst.style.visibility = has ? "visible" : "hidden";
+    };
+    let rst = null;
+    if (sp.type === "num") {
+      const r = document.createElement("input"), n = document.createElement("input");
+      r.type = "range"; n.type = "number";
+      for (const i of [r, n]) { i.min = sp.min; i.max = sp.max; i.step = sp.step; }
+      r.oninput = () => { n.value = r.value; live(+r.value); };
+      n.oninput = () => { if (n.value !== "" && !isNaN(+n.value)) { r.value = n.value; live(+n.value); } };
+      r.onchange = n.onchange = commit;
+      row.append(r, n);
+      binders.push(() => { r.value = n.value = get(sp.key); });
+    } else if (sp.type === "select") {
+      row.classList.add("two");
+      const s = document.createElement("select");
+      for (const o of sp.options) s.add(new Option(o, o));
+      s.onchange = () => { live(s.value); commit(); };
+      row.append(s);
+      binders.push(() => { s.value = get(sp.key); });
+    } else if (sp.type === "color") {
+      row.classList.add("two");
+      const c = document.createElement("input"); c.type = "color";
+      c.oninput = () => live(c.value); c.onchange = commit;
+      row.append(c);
+      binders.push(() => { c.value = get(sp.key); });
+    } else if (sp.type === "gradient") {
+      row.classList.add("two");
+      const on = document.createElement("input"); on.type = "checkbox";
+      const lab2 = document.createElement("label"); lab2.append(on, " instead of the colour");
+      row.append(lab2);
+      const gbox = div("grad", host);
+      const cur = () => get("gradient");
+      const write = (g, rebuild) => { put("gradient", g); render(); markOwn(); if (rebuild) drawGrad(); };
+      on.onchange = () => {
+        const c = get("color");
+        write(on.checked ? (cur() || { angle: 180, blend: "smooth", stops: [
+          { color: c, at: 0 }, { color: "#ffffff", at: 50 }, { color: c, at: 100 }] }) : null, true);
+        commit();
+      };
+      const drawGrad = () => {
+        gbox.innerHTML = "";
+        const g = cur();
+        on.checked = !!g; gbox.style.display = g ? "" : "none";
+        if (!g) return;
+        const edit = (fn, rebuild) => { const n = clone(cur()); fn(n); write(n, rebuild); };
+        const r1 = div("stop", gbox);
+        const ang = document.createElement("input"); ang.type = "number"; ang.min = -360; ang.max = 360; ang.step = 5; ang.value = g.angle;
+        ang.oninput = () => { if (ang.value !== "" && !isNaN(+ang.value)) edit(n => { n.angle = +ang.value; }); };
+        ang.onchange = commit;
+        const down = document.createElement("button"), right = document.createElement("button");
+        down.textContent = "↓"; down.title = "Top to bottom"; right.textContent = "→"; right.title = "Left to right";
+        down.onclick = () => { edit(n => { n.angle = 180; }, true); commit(); };
+        right.onclick = () => { edit(n => { n.angle = 90; }, true); commit(); };
+        r1.append("Direction°", ang, down, right);
+        const r2 = div("stop", gbox);
+        const bl = document.createElement("select");
+        bl.add(new Option("Smooth blend", "smooth")); bl.add(new Option("Hard bands", "bands"));
+        bl.value = g.blend;
+        bl.onchange = () => { edit(n => { n.blend = bl.value; }, true); commit(); };
+        r2.append(bl);
+        g.stops.forEach((st, i) => {
+          const r = div("stop", gbox);
+          const c = document.createElement("input"); c.type = "color"; c.value = st.color;
+          const at = document.createElement("input"); at.type = "number"; at.min = 0; at.max = 100; at.step = 0.5; at.value = st.at;
+          c.oninput = () => edit(n => { n.stops[i].color = c.value; });
+          at.oninput = () => { if (at.value !== "" && !isNaN(+at.value)) edit(n => { n.stops[i].at = +at.value; }); };
+          c.onchange = at.onchange = commit;
+          r.append(c, g.blend === "bands" ? "from" : "at", at, "%");
+          if (g.stops.length > 2) {
+            const x = document.createElement("button"); x.textContent = "×"; x.title = "Remove this colour";
+            x.onclick = () => { edit(n => { n.stops.splice(i, 1); }, true); commit(); };
+            r.append(x);
+          }
+        });
+        const r3 = div("stop", gbox);
+        if (g.stops.length < 6) {
+          const add = document.createElement("button"); add.className = "gb"; add.textContent = "+ colour";
+          add.onclick = () => { edit(n => { const last = n.stops[n.stops.length - 1]; n.stops.push({ color: last.color, at: 100 }); }, true); commit(); };
+          r3.append(add);
+        }
+        const flag = document.createElement("button"); flag.className = "gb"; flag.textContent = "Lithuanian flag";
+        flag.onclick = () => { write(clone(LT_FLAG), true); commit(); };
+        r3.append(flag);
+        const h = div("hint", gbox);
+        h.textContent = "0 % = top of the capitals, 100 % = baseline of the last line (or the left and right ends of the longest line).";
+      };
+      binders.push(drawGrad);
+    } else if (sp.type === "colorOpt") {
+      row.classList.add("two");
+      const wrap = document.createElement("span"), on = document.createElement("input"), c = document.createElement("input");
+      on.type = "checkbox"; c.type = "color";
+      on.onchange = () => { live(on.checked ? c.value : null); commit(); };
+      c.oninput = () => { on.checked = true; live(c.value); }; c.onchange = commit;
+      wrap.append(on, " ", c); row.append(wrap);
+      binders.push(() => { const v = get(sp.key); on.checked = !!v; if (v) c.value = v; else if (c.value === "#000000") c.value = "#ffffff"; });
+    }
+    if (mode === "genre") {
+      rst = document.createElement("button");
+      rst.className = "rst"; rst.textContent = "↺"; rst.title = "Use the shared colour";
+      rst.onclick = () => { delete own()[sp.key]; render(); refreshPanel(); commit(); };
+      row.append(rst);
+      binders.push(markOwn);
+    }
+  }
+  refreshPanel();
+}
+function refreshPanel() { for (const b of binders) b(); }
+
+// ---------- dragging ----------
+let drag = null, raf = 0;
+$("sheets").addEventListener("pointerdown", ev => {
+  const el = ev.target.closest(".el"), card = ev.target.closest(".card");
+  if (!card) return;
+  ev.preventDefault();
+  if (mode === "genre") {
+    genre = card.dataset.genre;
+    sel = el ? el.dataset.k : "card";
+    buildPanel(); render();
+    return;
+  }
+  if (!el) { if (sel !== "card") { sel = "card"; buildPanel(); render(); } return; }
+  const k = el.dataset.k, e = D[k];
+  const how = ev.target.classList.contains("handle") ? "resize" : "move";
+  if (sel !== k) { sel = k; buildPanel(); render(); }
+  drag = { k, mode: how, sx: ev.clientX, sy: ev.clientY, x: e.x, y: e.y, w: e.w, h: e.h, card: card.dataset.card };
+});
+window.addEventListener("pointermove", ev => {
+  if (!drag) return;
+  const e = D[drag.k], dx = (ev.clientX - drag.sx) / S, dy = (ev.clientY - drag.sy) / S;
+  const snap = v => ev.altKey ? Math.round(v * 10) / 10 : Math.round(v * 2) / 2;
+  let sx = false, sy = false;
+  if (drag.mode === "move") {
+    e.x = snap(drag.x + dx); e.y = snap(drag.y + dy);
+    if (!ev.altKey && Math.abs(e.x + e.w / 2 - CARD / 2) < 1.2) { e.x = CARD / 2 - e.w / 2; sx = true; }
+    if (!ev.altKey && Math.abs(e.y + e.h / 2 - CARD / 2) < 1.2) { e.y = CARD / 2 - e.h / 2; sy = true; }
+  } else {
+    const a = -e.rotate * Math.PI / 180;
+    const rx = dx * Math.cos(a) - dy * Math.sin(a), ry = dx * Math.sin(a) + dy * Math.cos(a);
+    e.w = Math.max(3, snap(drag.w + rx)); e.h = Math.max(3, snap(drag.h + ry));
+  }
+  drag.snapx = sx; drag.snapy = sy;
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(() => {
+    render(); refreshPanel();
+    for (const cd of document.querySelectorAll(".card")) {
+      cd.classList.toggle("snapx", !!(drag && drag.snapx)); cd.classList.toggle("snapy", !!(drag && drag.snapy));
+    }
+  });
+});
+window.addEventListener("pointerup", () => {
+  if (!drag) return;
+  drag = null; commit();
+  cancelAnimationFrame(raf);
+  render(); refreshPanel();
+});
+
+window.addEventListener("keydown", ev => {
+  const tag = (document.activeElement || {}).tagName;
+  if (ev.ctrlKey && (ev.key === "z" || ev.key === "Z") && !ev.shiftKey) { ev.preventDefault(); goto(hi - 1); return; }
+  if (ev.ctrlKey && (ev.key === "y" || (ev.shiftKey && (ev.key === "z" || ev.key === "Z")))) { ev.preventDefault(); goto(hi + 1); return; }
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || sel === "card" || mode === "genre") return;
+  const step = ev.shiftKey ? 5 : 0.5;
+  const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[ev.key];
+  if (!d) return;
+  ev.preventDefault();
+  D[sel].x += d[0]; D[sel].y += d[1];
+  render(); refreshPanel(); commit();
+});
+
+// ---------- view, sets, export, print ----------
+function fitZoom() {
+  const st = $("stage");
+  S = Math.max(1.5, Math.min((st.clientWidth - 48) / 210, (st.clientHeight - 48) / 297));
+  $("zoom").value = S; render();
+}
+$("zoom").oninput = () => { S = +$("zoom").value; render(); };
+$("fit").onclick = fitZoom;
+$("guides").onchange = () => { guides = $("guides").checked; render(); };
+$("set").onchange = () => { cards = pickSet($("set").value); render(); };
+$("reroll").onclick = () => { if ($("set").value !== "random") $("set").value = "random"; cards = pickSet("random"); render(); };
+$("undo").onclick = () => goto(hi - 1);
+$("redo").onclick = () => goto(hi + 1);
+$("resetEl").onclick = () => {
+  if (mode === "genre") { if (D.genres[genre]) delete D.genres[genre][sel]; }
+  else D[sel] = clone(DEFAULT[sel]);
+  render(); refreshPanel(); commit();
+};
+$("resetAll").onclick = () => { if (confirm("Reset everything, genre colours included, to the settled layout (2026-12-08)?")) { D = clone(DEFAULT); render(); refreshPanel(); commit(); } };
+for (const g of Object.keys(byGenre).sort()) $("genre").add(new Option(`${g} (${byGenre[g].length})`, g));
+genre = $("genre").options[0].value;
+$("genre").onchange = () => { genre = $("genre").value; buildPanel(); render(); };
+$("modeAll").onclick = () => { mode = "all"; buildPanel(); render(); };
+$("modeGenre").onclick = () => { mode = "genre"; buildPanel(); render(); };
+
+const exportText = () => JSON.stringify({ tool: "songscan-card-designer", version: 2, units: "mm (sizes in pt)",
+  outline: "outside the letters", card: D.card, year: D.year, title: D.title, artist: D.artist, genres: D.genres }, null, 2);
+$("export").onclick = () => { $("json").value = exportText(); $("modal").classList.add("on"); };
+$("close").onclick = () => $("modal").classList.remove("on");
+$("copy").onclick = async () => { $("json").select(); try { await navigator.clipboard.writeText($("json").value); } catch { document.execCommand("copy"); } $("copy").textContent = "Copied"; setTimeout(() => $("copy").textContent = "Copy", 1200); };
+$("download").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([exportText()], { type: "application/json" }));
+  a.download = "card-design.json"; a.click();
+};
+$("apply").onclick = () => {
+  try { D = withDefaults(JSON.parse($("json").value)); } catch (err) { alert("That isn't valid JSON: " + err.message); return; }
+  render(); refreshPanel(); commit(); $("modal").classList.remove("on");
+};
+
+let printing = false, savedS = S;
+window.addEventListener("beforeprint", () => { printing = true; savedS = S; S = 96 / 25.4; render(); });
+window.addEventListener("afterprint", () => { printing = false; S = savedS; render(); });
+$("print").onclick = () => window.print();
+
+cards = pickSet("sample");
+buildPanel();
+fitZoom();
+</script>
+</body>
+</html>
