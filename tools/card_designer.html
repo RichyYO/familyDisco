@@ -40,6 +40,8 @@
   .el.over { outline: 2px solid #dc2626 !important; }
   .el.qr svg { position: absolute; display: block; }
   .el.qr .fill { position: absolute; pointer-events: none; }
+  .ring { position: absolute; pointer-events: none; }
+  .sheetlabel { position: absolute; text-align: center; color: #8c8c8c; font-family: Arial, sans-serif; white-space: nowrap; pointer-events: none; }
   .handle { position: absolute; right: -6px; bottom: -6px; width: 10px; height: 10px; background: #2563eb; border: 1px solid #fff; cursor: nwse-resize; z-index: 3; }
   h1 { font-size: 15px; margin: 0 0 8px; }
   h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #666; margin: 14px 0 4px; border-bottom: 1px solid #ddd; padding-bottom: 2px; }
@@ -637,14 +639,15 @@ const DEFAULT = {
   // genre's year colours (borderFromYear; boxBorder is used only when that is off). Number hidden.
   qrcard: { fill: "#ffffff", borderWidth: 0, border: "#000000", borderInset: 3, borderRadius: 0 },
   qr: { x: 10.25, y: 10.25, size: 25.5, color: "#000000", pad: 7, boxFill: "#ffffff", boxBorderWidth: 4.1,
-    boxBorder: "#68a7e6", boxRadius: 10, borderFromYear: true },
+    boxBorder: "#68a7e6", boxRadius: 10, borderFromYear: true, outline: null },
   qrnum: Object.assign(elDefault(0, 50, 60, 8, 8, false), { visible: false, valign: "middle" }),
   genres: {
     pop: { year: { color: "#fc67d3", gradient: vgrad(["#fc67d3", 0], ["#ff91ee", 50], ["#ee68fd", 100]) } },
     rock: { year: { color: "#000000", stroke: "#ffffff", gradient: vgrad(["#0a0a0a", 0], ["#000000", 100]) } },
     hiphop: { year: { color: "#ff2828", gradient: vgrad(["#fd634d", 0], ["#fc0342", 100]) } },
     jazz: { year: { color: "#b16cfd", gradient: vgrad(["#b16cfd", 0], ["#5930fe", 100]) } },
-    classical: { year: { color: "#ffffff" } },
+    // White year border on white paper: a black ring round the outside of the box, as thick as the text outline.
+    classical: { year: { color: "#ffffff" }, qr: { outline: "#000000" } },
     electronic: { year: { color: "#64eefd", gradient: vgrad(["#78fee3", 0], ["#38eafe", 100]) } },
     country: { year: { color: "#fbd34a", gradient: vgrad(["#ffea93", 0], ["#fea543", 100]) } },
     rnb: { year: { color: "#fe7e29", gradient: vgrad(["#febb56", 0], ["#ff4e1a", 100]) } },
@@ -656,7 +659,7 @@ const DEFAULT = {
 // Colours a genre may set for itself; everything else is shared by all cards.
 const EL_COLOURS = ["color", "gradient", "stroke", "boxFill", "boxBorder"];
 const GENRE_KEYS = { card: ["fill", "border"], year: EL_COLOURS, title: EL_COLOURS, artist: EL_COLOURS,
-  qrcard: ["fill", "border"], qr: ["color", "boxFill", "boxBorder"], qrnum: EL_COLOURS };
+  qrcard: ["fill", "border"], qr: ["color", "boxFill", "boxBorder", "outline"], qrnum: EL_COLOURS };
 // What each side of the card is made of. The QR side is drawn as the PDF prints it: columns mirrored,
 // so each code sits behind its own text card after a long-edge duplex flip.
 const SIDES = { text: ["card", ...KEYS], qr: ["qrcard", "qr", "qrnum"] };
@@ -673,6 +676,8 @@ function withDefaults(d) {
   // A design saved before the flag became the default gets it too; a gradient switched off (null) stays off.
   const lt = ((out.genres.lithuanian ||= {}).year ||= {});
   if (lt.gradient === undefined) lt.gradient = clone(LT_FLAG);
+  const cq = ((out.genres.classical ||= {}).qr ||= {});
+  if (cq.outline === undefined) cq.outline = "#000000";
   return out;
 }
 // The design one element (or the card) has on a card of genre g.
@@ -803,7 +808,17 @@ function qrPath(card) {
   return (qrPaths[card] = { n: N, d });
 }
 const qrOuter = e => e.size + 2 * e.pad;
-function makeQr(e, c, g) {
+function makeQr(e, c, g, cd) {
+  // Outline on both edges of the border band, as thick as the year's text outline. Outside: a slightly
+  // larger rounded box in the outline colour, behind the box. Inside: a line on the band's side of the
+  // inner edge (below), so the plain space round the code stays as it is.
+  const w = e.outline ? eff("year", g).strokeWidth * PT : 0;
+  if (e.outline) {
+    const ring = div("ring", cd);
+    box(ring, e.x - w, e.y - w, qrOuter(e) + 2 * w, qrOuter(e) + 2 * w);
+    ring.style.background = e.outline;
+    ring.style.borderRadius = px(e.boxRadius + w);
+  }
   const el = div("el qr");
   el.dataset.k = "qr";
   box(el, e.x, e.y, qrOuter(e), qrOuter(e));
@@ -811,13 +826,23 @@ function makeQr(e, c, g) {
   const bw = e.boxBorderWidth > 0 ? e.boxBorderWidth : 0;
   el.style.border = bw ? `${px(bw)} solid ${e.borderFromYear ? "transparent" : e.boxBorder}` : "none";
   el.style.borderRadius = px(e.boxRadius);
-  if (bw && e.borderFromYear) {
+  if (bw && (e.borderFromYear || w)) {
     // The same colours as this genre's year: its gradient, stretched over the whole box, or its plain
     // colour, with the fill laid on top inside the border. No CSS mask: Edge's PDF output drops masks.
-    const y = eff("year", g), fill = div("fill", el);
-    el.style.background = y.gradient ? cssGradient(y.gradient, p => p) : y.color;
-    el.style.backgroundOrigin = "border-box";
-    box(fill, 0, 0, qrOuter(e) - 2 * bw, qrOuter(e) - 2 * bw);
+    if (e.borderFromYear) {
+      const y = eff("year", g);
+      el.style.background = y.gradient ? cssGradient(y.gradient, p => p) : y.color;
+      el.style.backgroundOrigin = "border-box";
+    }
+    const inner = qrOuter(e) - 2 * bw;
+    if (w) {
+      const ring = div("fill", el);
+      box(ring, -w, -w, inner + 2 * w, inner + 2 * w);
+      ring.style.borderRadius = px(Math.max(0, e.boxRadius - bw) + w);
+      ring.style.background = e.outline;
+    }
+    const fill = div("fill", el);
+    box(fill, 0, 0, inner, inner);
     fill.style.borderRadius = px(Math.max(0, e.boxRadius - bw));
     fill.style.background = e.boxFill || eff("qrcard", g).fill;
   }
@@ -937,6 +962,13 @@ function render() {
     const sheet = div("sheet", host);
     sheet.style.width = px(210); sheet.style.height = px(printing ? 296.5 : 297);
     cropMarks(sheet);
+    // Sheet label in the top margin (cut off), on both sides: for hand-flipped printing, the back's label
+    // must show the same sheet, at the top and the right way up, or the codes sit behind the wrong songs.
+    const lab = div("sheetlabel", sheet), part = cards.slice(s, s + 12);
+    box(lab, 0, 11, 210, 5);
+    lab.style.fontSize = px(3); lab.style.lineHeight = px(5);
+    lab.textContent = `Sheet ${s / 12 + 1} of ${Math.ceil(cards.length / 12)} · ${sd === "qr" ? "BACK" : "FRONT"} · cards ${part[0][0]}–${part[part.length - 1][0]}`
+      + (sd === "qr" ? " · upside down or at the bottom = flipped the wrong way" : "");
     cards.slice(s, s + 12).forEach((c, i) => {
       const cd = div("card", sheet), g = c[4], cs = eff(ck, g);
       // QR side: columns mirrored, as the PDF prints it, so a code lands behind its own text card.
@@ -954,7 +986,7 @@ function render() {
       }
       for (const k of qrSide ? ["qr", "qrnum"] : KEYS) {
         const e = eff(k, g);
-        if (k === "qr") { const q = makeQr(e, c, g); q.dataset.card = c[0]; cd.append(q); continue; }
+        if (k === "qr") { const q = makeQr(e, c, g, cd); q.dataset.card = c[0]; cd.append(q); continue; }
         if (!e.visible) continue;
         const el = makeEl(k, e, c);
         el.dataset.card = c[0];
@@ -1065,8 +1097,9 @@ const QR_SPEC = [
   { checks: [["borderFromYear", "Border in each genre's year colours"]] },
   { key: "boxBorder", label: "Border colour", type: "color", unlessYear: true },
   { key: "boxRadius", label: "Corner radius (mm)", type: "num", min: 0, max: 30, step: 0.5 },
+  { key: "outline", label: "Outline round box", type: "colorOpt" },
   { hdr: "Note" },
-  { note: "Drag the code to move it, the blue corner to resize. Without a box fill the card colour shows round the code. The app reads dark codes on a light background only." },
+  { note: "Outline round box: drawn on both edges of the box border, as thick as the year's text outline. Classical has a black one. Drag the code to move it, the blue corner to resize. Without a box fill the card colour shows round the code. The app reads dark codes on a light background only." },
 ];
 
 let binders = [];

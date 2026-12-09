@@ -43,6 +43,8 @@ on Spotify are left out until replaced (Garth Brooks, U2 Mission: Impossible, Va
   the "main · NNNN" number, and genre colours. Set by Red 2026-12-08: 25.5 mm code in a rounded
   white box, number hidden. `qr.borderFromYear` (one checkbox, Red): the box border is painted with
   the genre's year gradient (or plain year colour), 0–100 % over the box; boxBorder only when off.
+  `qr.outline` (genre colour; Classical = black, Red 2026-12-09): a line on both edges of the box
+  border, as thick as the year's text outline, because Classical's white border vanished on paper.
   The designer embeds the real QR matrices (same qrcode lib + payload) and warns on light-on-dark
   codes (app's jsQR runs dontInvert), low contrast, and < 2 modules of plain space.
   Design done (Red, 2026-12-08): both sides are the designer's DEFAULT.
@@ -57,6 +59,11 @@ on Spotify are left out until replaced (Garth Brooks, U2 Mission: Impossible, Va
   <text> per line over the hidden HTML layout; CSS mask (dropped entirely) → QR border is the
   gradient box with a fill box on top. Check a new PDF for /SMask objects (should be none).
   Paper test of print/sample-sheet.pdf passed (Red, 2026-12-08): alignment and colours OK. make_cards.py's own PDF is the old design.
+- Printing is hand-flipped (thick paper, printer has no duplex), one sheet at a time (Red, 2026-12-09):
+  print/sheets/"NN of 20 - cards AAAA-BBBB.pdf", front + back each, split from print/cards-main-all.pdf.
+  Each page has a grey label in the cut-off top margin ("Sheet N of 20 · FRONT/BACK · cards …"): the
+  back's label must match and read upright at the top, else the flip was wrong and codes sit behind
+  the wrong songs (a wrong flip still scans, so nothing else would show it).
 - Spotify IDs found via open.spotify.com search in the browser pane (no sign-in needed); Odesli's
   free API is gone (401 since 2026). YouTube via ytmusicapi search, filter=songs.
 - Print layout: A4, 3×4 grid of 60 mm cards, backs mirrored for long-edge duplex. Cut marks: edge
