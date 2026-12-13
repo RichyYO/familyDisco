@@ -64,6 +64,8 @@ on Spotify are left out until replaced (Garth Brooks, U2 Mission: Impossible, Va
   Each page has a grey label in the cut-off top margin ("Sheet N of 20 · FRONT/BACK · cards …"): the
   back's label must match and read upright at the top, else the flip was wrong and codes sit behind
   the wrong songs (a wrong flip still scans, so nothing else would show it).
+  Sheets 03–20 (Red, 2026-12-13): sheet by sheet was too slow, so batched: print/"sheets 03-20 - 1 FRONTS.pdf",
+  reload the stack, then "2 BACKS.pdf" (or its "reversed order" copy if the printer pulls sheet 20 first).
 - Spotify IDs found via open.spotify.com search in the browser pane (no sign-in needed); Odesli's
   free API is gone (401 since 2026). YouTube via ytmusicapi search, filter=songs.
 - Print layout: A4, 3×4 grid of 60 mm cards, backs mirrored for long-edge duplex. Cut marks: edge
