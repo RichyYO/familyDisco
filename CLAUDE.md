@@ -68,7 +68,8 @@ on Spotify are left out until replaced (Garth Brooks, U2 Mission: Impossible, Va
   free API is gone (401 since 2026). YouTube via ytmusicapi search, filter=songs.
 - Print layout: A4, 3×4 grid of 60 mm cards, backs mirrored for long-edge duplex. Cut marks: edge
   ticks plus a plus at each inner corner, same grey/width/6 mm length, drawn over the cards (under
-  them they only showed as a hairline on paper) (Red, 2026-12-08).
+  them they only showed as a hairline on paper) (Red, 2026-12-08). Text side only: both sides are one
+  sheet, so the QR page has none (Red, 2026-12-13; sheets 01–02 were printed before, with marks on both).
 - QR fallback = jsQR 1.4.0 from jsDelivr with SRI, loaded only without BarcodeDetector.
 - Play = open `spotify:track:<id>` after the countdown, not Web API /play (2026-11-09). Web API
   /play to the phone returned 204 and loaded nothing; ruled out device pick, page audio, Private

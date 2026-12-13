@@ -961,7 +961,8 @@ function render() {
     const qrSide = sd === "qr", ck = qrSide ? "qrcard" : "card";
     const sheet = div("sheet", host);
     sheet.style.width = px(210); sheet.style.height = px(printing ? 296.5 : 297);
-    cropMarks(sheet);
+    // Cut marks on the text side only: both sides are one sheet of paper, so one set is enough (Red, 2026-12-13).
+    if (!qrSide) cropMarks(sheet);
     // Sheet label in the top margin (cut off), on both sides: for hand-flipped printing, the back's label
     // must show the same sheet, at the top and the right way up, or the codes sit behind the wrong songs.
     const lab = div("sheetlabel", sheet), part = cards.slice(s, s + 12);
