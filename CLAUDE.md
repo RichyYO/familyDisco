@@ -72,6 +72,8 @@ on Spotify are left out until replaced (Garth Brooks, U2 Mission: Impossible, Va
   ticks plus a plus at each inner corner, same grey/width/6 mm length, drawn over the cards (under
   them they only showed as a hairline on paper) (Red, 2026-12-08). Text side only: both sides are one
   sheet, so the QR page has none (Red, 2026-12-13; sheets 01–02 were printed before, with marks on both).
+  Plus full-length cut lines edge to edge along every card edge, #c6c6c6 = half the ink of the ticks,
+  under them (Red, 2026-12-13: outside ticks alone made cutting hard).
 - QR fallback = jsQR 1.4.0 from jsDelivr with SRI, loaded only without BarcodeDetector.
 - Play = open `spotify:track:<id>` after the countdown, not Web API /play (2026-11-09). Web API
   /play to the phone returned 204 and loaded nothing; ruled out device pick, page audio, Private

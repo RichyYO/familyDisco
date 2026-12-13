@@ -16,6 +16,8 @@
   .card.snapy::before { content: ""; position: absolute; top: 50%; left: 0; right: 0; border-top: 1px solid #e11d48; z-index: 5; }
   .frame { position: absolute; box-sizing: border-box; pointer-events: none; }
   .mark { position: absolute; background: #8c8c8c; z-index: 2; pointer-events: none; }
+  /* Full-length cut lines: half the ink of .mark (#8c8c8c = 45 % grey, #c6c6c6 = 22 %). */
+  .mark.cutline { background: #c6c6c6; }
   .el { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; cursor: move; user-select: none; }
   .el .tw { position: relative; width: 100%; }
   .el .t { position: relative; width: 100%; overflow-wrap: normal; white-space: normal; }
@@ -741,6 +743,12 @@ function div(cls, parent) { const d = document.createElement("div"); d.className
 function cropMarks(sheet) {
   const tick = 6, gap = 2, w = 0.4 * PT;
   const line = (x, y, lw, lh) => box(div("mark", sheet), x, y, lw, lh);
+  // Full-length cut lines, edge to edge of the page along every card edge, lighter than the ticks
+  // (Red, 2026-12-13: ticks at the outside only made cutting hard). Added first so the darker
+  // ticks and crosses sit on top of them.
+  const cut = (x, y, lw, lh) => box(div("mark cutline", sheet), x, y, lw, lh);
+  for (let i = 0; i <= COLS; i++) cut(X0 + i * CARD - w / 2, 0, w, 297);
+  for (let j = 0; j <= ROWS; j++) cut(0, Y0 + j * CARD - w / 2, 210, w);
   for (let i = 0; i <= COLS; i++) {
     const x = X0 + i * CARD - w / 2;
     line(x, Y0 - tick - gap, w, tick);
